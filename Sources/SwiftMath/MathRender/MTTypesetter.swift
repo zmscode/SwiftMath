@@ -356,7 +356,7 @@ class MTTypesetter {
     private var _styleFont:MTFont?
     var styleFont:MTFont {
         if _styleFont == nil {
-            _styleFont = font.copy(withSize: Self.getStyleSize(style, font: font))
+            _styleFont = font.shared(withSize: Self.getStyleSize(style, font: font))
         }
         return _styleFont!
     }
@@ -851,7 +851,7 @@ class MTTypesetter {
         if !(display is MTCTLineDisplay) {
             // get the font in script style
             let scriptFontSize = Self.getStyleSize(self.scriptStyle(), font:font)
-            let scriptFont = font.copy(withSize: scriptFontSize)
+            let scriptFont = font.shared(withSize: scriptFontSize)
             let scriptFontMetrics = scriptFont.mathTable
             
             // if it is not a simple line then

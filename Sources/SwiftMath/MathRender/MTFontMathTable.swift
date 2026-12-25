@@ -50,6 +50,7 @@ class MTFontMathTable {
     var _mathTable: NSDictionary!
     
     let kConstants = "constants"
+    private let constants: [String: NSNumber]
     
     /** MU unit in points */
     var muUnit:CGFloat { _fontSize/18 }
@@ -66,6 +67,7 @@ class MTFontMathTable {
         _unitsPerEm = UInt(CTFontGetUnitsPerEm(font!.ctFont))
         _fontSize = font!.fontSize;
         _mathTable = mathTable
+        constants = font!.cache?.constants ?? [:]  // empty for `MTFontMathTableV2`, which reads the table itself
         let version = _mathTable["version"] as! String
         if version != "1.3" {
             NSException(name: NSExceptionName.internalInconsistencyException, reason: "Invalid version of math table plist: \(version)").raise()
@@ -73,14 +75,12 @@ class MTFontMathTable {
     }
     
     func constantFromTable(_ constName:String) -> CGFloat {
-        let consts = _mathTable[kConstants] as! NSDictionary?
-        let val = consts![constName] as! NSNumber?
+        let val = constants[constName]
         return fontUnitsToPt(val!.intValue)
     }
     
     func percentFromTable(_ percentName:String) -> CGFloat {
-        let consts = _mathTable[kConstants] as! NSDictionary?
-        let val = consts![percentName] as! NSNumber?
+        let val = constants[percentName]
         return CGFloat(val!.floatValue) / 100
     }
     

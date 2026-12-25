@@ -116,12 +116,38 @@ class MTDisplayDS : MTDisplay, DownShift {
 public class MTCTLineDisplay : MTDisplay {
     
     /// The CTLine being displayed
-    public var line:CTLine!
-    /// The attributed string used to generate the CTLineRef. Note setting this does not reset the dimensions of
-    /// the display. So set only when
+    public var line:CTLine! {
+        get {
+            // Made when it is first asked for, which several threads may do at once.
+            Self.lineLock.lock()
+            defer { Self.lineLock.unlock() }
+            if colouredLine == nil {
+                let attrStr = attributedString!.mutableCopy() as! NSMutableAttributedString
+                if let foregroundColour = foregroundColour {
+                    let foreground = NSAttributedString.Key(kCTForegroundColorAttributeName as String)
+                    attrStr.addAttribute(foreground, value:foregroundColour, range:NSMakeRange(0, attrStr.length))
+                }
+                colouredLine = CTLineCreateWithAttributedString(attrStr)
+            }
+            return colouredLine
+        }
+        set {
+            colouredLine = newValue
+            contextLine = nil
+        }
+    }
+    private static let lineLock = NSLock()
+    private var colouredLine:CTLine?
+    /// The line that was measured. It is drawn in the colour of the context, so that setting `textColor` doesn't
+    /// lay the same text out a second time. Nil if `line` has to be drawn instead.
+    private var contextLine:CTLine?
+    private var foregroundColour:CGColor?
+    /// The attributed string used to generate the CTLineRef, without the text colour. Note setting this does not
+    /// reset the dimensions of the display. So set only when
     var attributedString:NSAttributedString? {
         didSet {
-            line = CTLineCreateWithAttributedString(attributedString!)
+            foregroundColour = nil
+            line = nil
         }
     }
     
@@ -132,7 +158,12 @@ public class MTCTLineDisplay : MTDisplay {
         super.init()
         self.position = position
         self.attributedString = attrString
-        self.line = CTLineCreateWithAttributedString(attrString!)
+        let attrStr = attrString!.mutableCopy() as! NSMutableAttributedString
+        let foregroundFromContext = NSAttributedString.Key(kCTForegroundColorFromContextAttributeName as String)
+        attrStr.addAttribute(foregroundFromContext, value:true, range:NSMakeRange(0, attrStr.length))
+        let line = CTLineCreateWithAttributedString(attrStr)
+        // A placeholder has a colour of its own in the string.
+        self.contextLine = atoms.contains { $0.type == .placeholder } ? nil : line
         self.range = range
         self.atoms = atoms
         // We can't use typographic bounds here as the ascent and descent returned are for the font and not for the line.
@@ -152,10 +183,8 @@ public class MTCTLineDisplay : MTDisplay {
     override var textColor: MTColor? {
         set {
             super.textColor = newValue
-            let attrStr = attributedString!.mutableCopy() as! NSMutableAttributedString
-            let foregroundColor = NSAttributedString.Key(kCTForegroundColorAttributeName as String)
-            attrStr.addAttribute(foregroundColor, value:self.textColor!.cgColor, range:NSMakeRange(0, attrStr.length))
-            self.attributedString = attrStr
+            foregroundColour = self.textColor!.cgColor
+            colouredLine = nil
         }
         get { super.textColor }
     }
@@ -186,7 +215,12 @@ public class MTCTLineDisplay : MTDisplay {
         context.saveGState()
         
         context.textPosition = self.position
-        CTLineDraw(line, context)
+        if let contextLine = contextLine, let foregroundColour = foregroundColour {
+            context.setFillColor(foregroundColour)
+            CTLineDraw(contextLine, context)
+        } else {
+            CTLineDraw(line, context)
+        }
         
         context.restoreGState()
     }
