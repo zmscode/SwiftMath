@@ -515,7 +515,7 @@ public class MTOverLine: MTMathAtom {
     public var innerList:  MTMathList?
     
     override public var finalized: MTMathAtom {
-        let newOverline = MTOverLine(self)
+        let newOverline = super.finalized as! MTOverLine
         newOverline.innerList = newOverline.innerList?.finalized
         return newOverline
     }

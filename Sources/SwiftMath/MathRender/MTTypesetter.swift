@@ -521,9 +521,7 @@ class MTTypesetter {
                     let display = MTTypesetter.createLineForMathList(colorAtom.innerList, font: font, style: style)
                     display!.localTextColor = MTColor(fromHexString: colorAtom.colorString)
 
-                    if prevNode != nil {
-                        let subDisplay: MTDisplay = display!.subDisplays[0]
-                        let subDisplayAtom = (subDisplay as? MTCTLineDisplay)!.atoms[0]
+                    if prevNode != nil, let subDisplayAtom = (display!.subDisplays.first as? MTCTLineDisplay)?.atoms.first {
                         let interElementSpace = self.getInterElementSpace(prevNode!.type, right:subDisplayAtom.type)
                         if currentLine.length > 0 {
                             if interElementSpace > 0 {
